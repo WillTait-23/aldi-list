@@ -112,6 +112,16 @@ function parseAdd(t) {
 const stepper = (act, val, label) => `<div class="step"><span>${label}</span><div><button data-a="${act}" data-d="-1" aria-label="${label}, one less">−</button><b>${val}</b><button data-a="${act}" data-d="1" aria-label="${label}, one more">+</button></div></div>`;
 const option = (act, on, label) => `<button class="opt" role="switch" aria-checked="${on}" data-a="${act}"><i></i><span>${label}</span></button>`;
 const time = m => !m.mins ? 'Your own tea' : m.mins >= 300 ? 'All day, 20 minutes of work' : m.mins + ' minutes' + (m.hands ? `, ${m.hands} of work` : '');
+const shot = (p, w) => `https://thumb.wikimedia.org/wikipedia/commons/thumb/${p.file}/${w}px-${p.file.split('/').pop()}`;
+// The emoji sits underneath, so there is still a picture if the photo can't load.
+const pic = m => `<span class="ph">${m.pic}${PHOTOS[m.id] ? `<img src="${shot(PHOTOS[m.id], 250)}" alt="" loading="lazy" crossorigin="anonymous" onerror="this.remove()">` : ''}</span>`;
+const more = m => `<a href="https://www.google.com/search?udm=2&q=${encodeURIComponent(m.name + ' recipe')}" target="_blank" rel="noopener">See more photos</a>`;
+const licence = l => { const x = l.match(/^CC (BY(?:-SA)?) ([\d.]+)/); return x ? `<a href="https://creativecommons.org/licenses/${x[1].toLowerCase()}/${x[2]}/" target="_blank" rel="noopener">${l}</a>` : l; };
+const bigPic = m => {
+  const p = PHOTOS[m.id]; if (!p) return `<div class="hero">${m.pic}</div><p class="credit">${more(m)}</p>`;
+  return `<div class="photo"><span>${m.pic}</span><img src="${shot(p, 960)}" alt="${esc(m.name)}" crossorigin="anonymous" onerror="this.remove()"></div>
+  <p class="credit">A similar dish. Photo: <a href="https://commons.wikimedia.org/wiki/File:${p.file.split('/').pop()}" target="_blank" rel="noopener">${esc(p.by)}</a>, ${licence(p.licence)}. ${more(m)}</p>`;
+};
 const heart = m => `<button class="heart" data-a="fav" data-id="${m.id}" aria-pressed="${!!S.fav[m.id]}" aria-label="Favourite: ${esc(m.name)}">${S.fav[m.id] ? '♥\uFE0E' : '♡\uFE0E'}</button>`;
 const FILTERS = {
   all: ['All', () => true], fav: ['Favourites', m => S.fav[m.id]], new: ['Not tried yet', m => !S.tried[m.id]], fast: ['20 minutes', m => m.mins && m.mins <= 20],
@@ -134,7 +144,7 @@ function teasView() {
   <ul class="teas">${S.teas.map((t, i) => {
     const m = t.id && meal(t.id);
     const tag = t.kind === 'good' ? '' : `<em class="${t.kind}">${KINDS[t.kind]}</em>`;
-    return m ? `<li class="${t.had ? 'had' : ''}"><button class="open" data-a="recipe" data-id="${m.id}"><span class="pic">${m.pic}</span><span>${tag}<strong>${esc(m.name)}${S.fav[m.id] ? ' <span class="love">♥︎</span>' : ''}</strong><small>${time(m)}</small><small class="see">See recipe</small></span></button>
+    return m ? `<li class="${t.had ? 'had' : ''}"><button class="open" data-a="recipe" data-id="${m.id}">${pic(m)}<span>${tag}<strong>${esc(m.name)}${S.fav[m.id] ? ' <span class="love">♥︎</span>' : ''}</strong><small>${time(m)}</small><small class="see">See recipe</small></span></button>
       <div class="acts"><button data-a="swap" data-i="${i}">Swap</button><button data-a="choose" data-i="${i}">Choose</button></div></li>`
       : `<li class="none"><button class="open" data-a="choose" data-i="${i}"><span class="pic">+</span><span>${tag}<strong>Choose a tea</strong></span></button></li>`;
   }).join('')}</ul>
@@ -143,13 +153,13 @@ function teasView() {
 
 function catalogue() {
   const ms = meals().filter(m => FILTERS[filt][1](m) && matches(m, find.trim())).sort(favFirst);
-  return `<h2>${ms.length} ${ms.length === 1 ? 'tea' : 'teas'}</h2>` + (ms.length ? `<ul class="pick cat">${ms.map(m => `<li><button data-a="recipe" data-id="${m.id}"><span>${m.pic}</span><span><strong>${esc(m.name)}</strong><small>${time(m)}</small></span></button>${heart(m)}</li>`).join('')}</ul>`
+  return `<h2>${ms.length} ${ms.length === 1 ? 'tea' : 'teas'}</h2>` + (ms.length ? `<ul class="pick cat">${ms.map(m => `<li><button data-a="recipe" data-id="${m.id}">${pic(m)}<span><strong>${esc(m.name)}</strong><small>${time(m)}</small></span></button>${heart(m)}</li>`).join('')}</ul>`
     : `<p class="lead">${filt === 'fav' && !find ? 'No favourites yet. Press the heart on any tea you like.' : 'Nothing matches. Try another word or press All.'}</p>`);
 }
 function recipesView() {
   const week = S.teas.map(t => t.id && meal(t.id)).filter(Boolean);
   return `<h1>Recipes</h1>
-  ${week.length ? `<h2>Cooking this week</h2><ul class="pick cat">${week.map(m => `<li><button data-a="recipe" data-id="${m.id}"><span>${m.pic}</span><span><strong>${esc(m.name)}</strong><small>${time(m)}</small></span></button>${heart(m)}</li>`).join('')}</ul>` : ''}
+  ${week.length ? `<h2>Cooking this week</h2><ul class="pick cat">${week.map(m => `<li><button data-a="recipe" data-id="${m.id}">${pic(m)}<span><strong>${esc(m.name)}</strong><small>${time(m)}</small></span></button>${heart(m)}</li>`).join('')}</ul>` : ''}
   <h2>Find a tea</h2><input class="find" data-find="all" type="search" value="${esc(find)}" placeholder="Name or what you've got in" autocomplete="off" aria-label="Search by name or ingredient">
   <div class="chips">${Object.entries(FILTERS).map(([k, [l]]) => `<button data-a="filt" data-k="${k}" aria-pressed="${k === filt}">${l}</button>`).join('')}</div>
   <div id="cat">${catalogue()}</div>${ownForm('')}`;
@@ -202,7 +212,7 @@ const shut = () => $('#sheet').open && $('#sheet').close();
 const again = () => { const y = $('#sheet').scrollTop; sheet(sheetFn); $('#sheet').scrollTop = y; };
 const recipeSheet = id => () => {
   const m = meal(id), t = S.teas.find(t => t.id === id);
-  return `<div class="hero">${m.pic}</div><h1>${esc(m.name)}</h1><p class="lead">${time(m)}. Makes ${S.por} ${S.por === 1 ? 'portion' : 'portions'}.</p>
+  return `${bigPic(m)}<h1>${esc(m.name)}</h1><p class="lead">${time(m)}. Makes ${S.por} ${S.por === 1 ? 'portion' : 'portions'}.</p>
   <div class="sheetacts"><button data-a="fav" data-id="${id}" aria-pressed="${!!S.fav[id]}">${S.fav[id] ? '♥\uFE0E Favourite' : '♡\uFE0E Favourite'}</button>${t ? `<button data-a="had" data-id="${id}">${t.had ? 'Not had it yet' : 'We\'ve had it'}</button>` : `<button data-a="addtea" data-id="${id}">Add to this week</button>`}</div>
   <h2>What you need</h2><ul class="ing">${m.ing.map(g => g.t ? `<li>${esc(g.t)}</li>` : `<li><b>${cookText(g)}</b>${ITEMS[g.k].name}</li>`).join('')}</ul>
   ${m.steps.length ? `<h2>What to do</h2><p class="lead">Tap each step when it's done. The screen stays on.</p><ol class="steps">${m.steps.map(s => `<li><button data-a="step">${esc(s)}</button></li>`).join('')}</ol>` : ''}`;
@@ -212,7 +222,7 @@ const pickRows = i => {
   const ms = meals().filter(m => m.kind === kindOf(S.teas[i].kind) && matches(m, pickFind.trim())).sort(favFirst);
   return ms.map(m => {
     const used = S.teas.some((x, j) => j !== i && x.id === m.id);
-    return `<li><button data-a="set" data-i="${i}" data-id="${m.id}" ${used ? 'disabled' : ''}><span>${m.pic}</span><span><strong>${esc(m.name)}${S.fav[m.id] ? ' <span class="love">♥\uFE0E</span>' : ''}</strong><small>${used ? 'Already picked' : time(m)}</small></span></button>${m.own ? `<button class="del" data-a="delmeal" data-i="${i}" data-id="${m.id}">Delete</button>` : ''}</li>`;
+    return `<li><button data-a="set" data-i="${i}" data-id="${m.id}" ${used ? 'disabled' : ''}>${pic(m)}<span><strong>${esc(m.name)}${S.fav[m.id] ? ' <span class="love">♥\uFE0E</span>' : ''}</strong><small>${used ? 'Already picked' : time(m)}</small></span></button>${m.own ? `<button class="del" data-a="delmeal" data-i="${i}" data-id="${m.id}">Delete</button>` : ''}</li>`;
   }).join('') || '<li class="nil">Nothing matches. Try another word.</li>';
 };
 const chooseSheet = i => () => `<h1>${{ good: 'Choose a tea', slow: 'Choose a slow cooker tea', treat: 'Choose a treat' }[kindOf(S.teas[i].kind)]}</h1>

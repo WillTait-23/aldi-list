@@ -129,12 +129,13 @@ vin|Cider vinegar|sc*|||
 balsam|Balsamic vinegar|sc*|||
 mayo|Mayonnaise|sc*|||
 bbq|BBQ sauce|sc*|||
-ketch|Ketchup|sc*|||`.split('\n').forEach(l => {
+ketch|Ketchup|sc*|||`.split('\n').forEach(readItem);
+function readItem(l) {
   const [k, name, a, unit, pack, word] = l.split('|');
   ITEMS[k] = { k, name, a: a.replace('*', ''), cup: a.includes('*'), unit, pack: +pack || 0, word };
-});
+}
 
-// id | name | picture | good, slow or treat | minutes | main thing | ingredients for 4 | steps
+// id | name | picture | good, slow or treat | minutes (or minutes/minutes of work) | main thing | ingredients for 4 | steps
 const MEALS = `fajbowl|Chicken fajita bowls|🌮|good|30|chicken|cbreast 600,pepper 3,redonion 2,rice 280,avo 2,gem 2,salsa 0.5,lime 1,cori 0.5,paprika 2tsp,cumin 2tsp,oreg 1tsp,oil 2tbsp|Put the brown rice on to boil (about 25 minutes)./Slice the chicken, peppers and onions. Toss with the oil, paprika, cumin, oregano, salt and pepper./Fry in a hot pan for 8 to 10 minutes until the chicken is cooked through and the veg is charred at the edges./Serve on the rice with shredded lettuce, avocado, salsa, coriander and a squeeze of lime.
 chilli|Chilli with brown rice|🌶️|good|45|beef|mince 500,onion 2,pepper 2,garlic 3,ctin 2,kidney 2,rice 280,yog 100,cori 0.5,cumin 2tsp,paprika 2tsp,chillif 0.5tsp,puree 2tbsp,stockb 1cube,oil 1tbsp|Brown the mince in the oil, then add the chopped onion and pepper for 5 minutes./Stir in the garlic, cumin, paprika, chilli flakes and purée for a minute./Add the tomatoes, drained beans and crumbled stock cube. Simmer for 30 minutes until thick./Boil the rice while it cooks. Serve with a spoon of yoghurt and coriander.
 bol|Veg-packed bolognese|🍝|good|45|beef|mince 500,onion 1,carrot 2,celery 2,mush 150,garlic 3,ctin 2,spag 350,parm 40,puree 2tbsp,stockb 1cube,oreg 2tsp,oil 1tbsp|Finely chop or grate the onion, carrot, celery and mushrooms. Soften in the oil for 8 minutes./Add the mince and brown it, then the garlic, purée and oregano./Add the tomatoes and stock cube and simmer for 30 minutes./Boil the spaghetti and serve with a little parmesan.
@@ -169,17 +170,18 @@ potroast|Slow cooker whole chicken and veg|🍗|slow|380|chicken|chick 1,newpot 
 beefchilli|Slow cooker chunky beef chilli|🌶️|slow|500|beef|stewb 800,onion 2,pepper 3,garlic 4,ctin 2,blackb 2,rice 280,avo 2,lime 1,cori 0.5,cumin 1tbsp,paprika 1tbsp,chillif 1tsp,puree 2tbsp,stockb 1cube|Put everything except the rice, avocado, lime and coriander in the slow cooker./Cook on low for 8 hours or high for 5, until the beef falls apart./Boil the rice and serve with avocado, lime and coriander.
 burgers|Burgers and chips|🍔|treat|30|beef|burger 4,bun 4,chips 800,cheddar 80,gem 1,tom 2,redonion 1,slaw 300,ketch 2tbsp|Put the chips in the oven as it says on the bag./Grill or fry the burgers until cooked through, with the cheese on for the last minute./Build them in toasted buns with lettuce, tomato and onion.
 pizzan|Pizza night|🍕|treat|20|pizza|pizza 3,garlicb 2,gem 2,cuc 0.5,ctom 150|Heat the oven and cook the pizzas and garlic bread as it says on the packs./Put a quick salad together so there's something green.
-chippy|Fish, chips and mushy peas|🐟|treat|35|fish|fishb 4,chips 1000,mushy 2,lemon 1,ketch 2tbsp|Put the chips in first, then the fish, as it says on the packs./Warm the peas and serve with lemon and plenty of vinegar.
+chippy|Fish, chips and mushy peas|🐟|treat|35|fish|fishb 4,chips 1000,mushy 2,lemon 1,ketch 2tbsp,vin 2tbsp|Put the chips in first, then the fish, as it says on the packs./Warm the peas and serve with lemon and plenty of vinegar.
 kievs|Chicken kievs, waffles and veg|🍗|treat|35|chicken|kiev 4,waffle 8,peas 300,corn 1|Cook the kievs as it says on the pack, until cooked right through./Add the waffles for the last 15 minutes./Warm the peas and sweetcorn.
 macch|Mac and cheese with garlic bread|🧀|treat|45|veggie|macaroni 350,cheddar 250,milkw 600,butter 50,garlicb 2,broc 1,flour 3tbsp,mustard 2tsp|Oven to 200°C. Boil the macaroni for 2 minutes less than it says./Melt the butter, stir in the flour, then whisk in the milk until thick. Add the mustard and most of the cheese./Mix, top with the rest of the cheese and bake for 20 minutes with the garlic bread./Steam the broccoli.
 currynight|Curry night|🍛|treat|30|chicken|tikka 4,pilau 2,naan 4,cuc 0.5,yog 150|Cook the curries as it says on the packs./Warm the naans and rice./Grate the cucumber into the yoghurt with a pinch of salt for a dip.
 nachosn|Loaded beef nachos|🧀|treat|35|beef|nachos 400,mince 400,kidney 1,ctin 1,cheddar 150,salsa 1,avo 2,creme 150,onion 1,cumin 2tsp,paprika 2tsp,oil 1tbsp|Brown the mince and chopped onion in the oil, then add the spices, tomatoes and beans. Simmer for 15 minutes until thick./Layer the tortilla chips, mince and cheese on a tray and bake at 200°C for 8 minutes./Top with salsa, avocado and crème fraîche.
 bangers|Sausage, chips and beans|🌭|treat|35|pork|sausage 8,chips 900,beans 2,ketch 2tbsp|Put the chips and sausages in the oven for 25 to 30 minutes, turning once, until the sausages are cooked through./Warm the beans.`
-.split('\n').map(l => {
+.split('\n').map(readMeal);
+function readMeal(l) {
   const [id, name, pic, kind, mins, main, ing, steps] = l.split('|');
-  return { id, name, pic, kind, mins: +mins, main, steps: steps.split('/'),
+  return { id, name, pic, kind, mins: parseInt(mins), hands: +mins.split('/')[1] || 0, main, steps: steps.split('/'),
     ing: ing.split(',').map(x => { const [k, q] = x.split(' '); const m = q.match(/^([\d.]+)(.*)$/); return { k, q: +m[1], u: m[2] }; }) };
-});
+}
 
 // What's on the list every week to start with: [name or item key, how many, aisle, on the list now?]
 const START = [

@@ -1,5 +1,5 @@
 // Keeps a copy on the phone so the list still opens with no signal in the shop.
-const C = 'aldi-list-3', FILES = ['./', 'app.css', 'data.js', 'more.js', 'photos.js', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
+const C = 'aldi-list-4', FILES = ['./', 'app.css', 'data.js', 'more.js', 'photos.js', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('aldi-list-') && k !== C).map(k => caches.delete(k)))).then(() => clients.claim())));
 self.addEventListener('fetch', e => {

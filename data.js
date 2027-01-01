@@ -210,3 +210,10 @@ const GUESS = [
   ['mt', /chicken|beef|pork|lamb|mince|steak|sausage|bacon|ham\b|turkey|salmon|cod|fish|prawn|gammon|burger|chorizo|salami/],
   ['dy', /milk|cheese|cheddar|butter|yog|cream|houmous|hummus|pizza|babybel|juice|custard|pastry|coleslaw|feta|halloumi|mozzarella|ready meal|dessert/]
 ];
+
+// What's already in the house to start with. Numbers are packs, tins or jars; x: is anything the teas don't use.
+const START_HAVE = {
+  oreg: 1, garam: 1, chillif: 1, stockb: 1, flour: 1, honey: 1, mustard: 1, mayo: 1, peanutb: 1,
+  ctin: 2, beans: 2, blackb: 1, mushy: 1, pesto: 1, salsa: 1, pasta: 1,
+  'x:fajita kit': 1, 'x:paella mix': 1, 'x:lasagne sheets': 1, 'x:sticky rice': 1, 'x:gravy granules': 1, 'x:orange juice': 1, 'x:blackcurrant squash': 1
+};

@@ -7,7 +7,7 @@ const newId = () => Math.random().toString(36).slice(2, 9);
 const fresh = () => ({
   v: 1, tab: 'teas', n: 5, por: 4, slow: true, treat: true, newt: true, quick: true, fav: {}, tried: {}, teas: [], past: [], mine: [],
   staples: START.map(([n, q, a, on]) => ITEMS[n] ? { id: n, k: n, name: ITEMS[n].name, q, a: ITEMS[n].a, on: on !== 0 } : { id: newId(), name: n, q, a, on: on !== 0 }),
-  extras: [], ticks: {}, got: {}, cup: {}, aisleOf: {}, order: Object.keys(AISLES)
+  extras: [], ticks: {}, got: {}, cup: {}, aisleOf: {}, have: { ...START_HAVE }, order: Object.keys(AISLES)
 });
 const tidy = s => {
   const d = { ...fresh(), ...s };
@@ -74,12 +74,30 @@ function cookText(g) {
   return frac(Math.max(0.25, Math.round(q * 4) / 4)) + (u ? ' ' + (/^t/.test(u) && it.cup ? u : plural(u, q <= 1 ? 1 : 2)) : '');
 }
 
+// ---------- what we've got in ----------
+const item = k => Object.hasOwn(ITEMS, k) ? ITEMS[k] : null;
+const stock = k => Object.hasOwn(S.have, k) ? S.have[k] : 0;
+// How much one of them is. 0 means it can't be counted (a weight of meat, say), so having it counts as enough.
+const sizeOf = k => { const it = item(k); return !it ? 1 : it.pack || (it.unit ? 0 : 1); };
+function stillNeed(k, need) {
+  if (!stock(k)) return need;
+  const size = sizeOf(k), n = size ? need - stock(k) * size : 0;
+  return n > size * 0.05 ? n : 0;
+}
+const nameOf = k => item(k) ? item(k).name : k.slice(2, 3).toUpperCase() + k.slice(3);
+const inHouse = m => m.ing.filter(g => g.k && !ITEMS[g.k].cup && stock(g.k));
+// Turns "3 tins of chopped tomatoes" into the thing the teas use.
+function findItem(t) {
+  const one = w => w.replace(/(es|s)$/, ''), words = t.toLowerCase().split(/[^a-zé]+/).filter(Boolean).map(one);
+  return Object.values(ITEMS).filter(i => { const n = i.name.toLowerCase().split(/[^a-zé]+/).map(one); return words.every(w => n.includes(w)); }).sort((a, b) => a.name.length - b.name.length)[0];
+}
+
 // ---------- the list ----------
 function build() {
   const rows = new Map(), cup = new Map();
   const add = (key, base, need, why) => {
     const r = rows.get(key) || { key, ...base, need: 0, why: [] };
-    if (base.weekly) r.weekly = 1;
+    if (base.weekly) r.weekly = 1; if (base.extra) r.extra = 1;
     r.need += need; if (why && !r.why.includes(why)) r.why.push(why);
     rows.set(key, r);
   };
@@ -98,8 +116,12 @@ function build() {
   }
   for (const k of Object.keys(S.cup)) if (ITEMS[k]) add(k, { name: ITEMS[k].name, a: ITEMS[k].a }, 1, '');
   for (const e of S.extras) add('x:' + e.name.toLowerCase(), { name: e.name, a: e.a, extra: 1 }, e.q || 1, '');
-  const all = [...rows.values()].map(r => ({ ...r, a: S.aisleOf[r.key] || r.a, qty: r.it ? buyText(r.it, r.need, r.weekly ? 0.35 : 0.05) : r.need > 1 ? '' + r.need : '' }));
-  return { list: all.filter(r => !S.got[r.key]), got: all.filter(r => S.got[r.key]), cup: [...cup.values()].filter(c => !S.cup[c.k]) };
+  const all = [...rows.values()].map(r => {
+    const buy = r.extra || S.cup[r.key] ? r.need : stillNeed(r.key, r.need);
+    return { ...r, buy, a: S.aisleOf[r.key] || r.a, qty: r.it ? buyText(r.it, buy, r.weekly ? 0.35 : 0.05) : buy > 1 ? '' + buy : '' };
+  });
+  const shop = all.filter(r => r.buy);
+  return { all, list: shop.filter(r => !S.got[r.key]), got: shop.filter(r => S.got[r.key]), home: all.filter(r => !r.buy), cup: [...cup.values()].filter(c => !S.cup[c.k] && !stock(c.k)) };
 }
 const guess = t => (GUESS.find(([, re]) => re.test(t.toLowerCase())) || ['fv'])[0];
 function parseAdd(t) {
@@ -124,7 +146,7 @@ const bigPic = m => {
 };
 const heart = m => `<button class="heart" data-a="fav" data-id="${m.id}" aria-pressed="${!!S.fav[m.id]}" aria-label="Favourite: ${esc(m.name)}">${S.fav[m.id] ? '♥\uFE0E' : '♡\uFE0E'}</button>`;
 const FILTERS = {
-  all: ['All', () => true], fav: ['Favourites', m => S.fav[m.id]], new: ['Not tried yet', m => !S.tried[m.id]], fast: ['20 minutes', m => m.mins && m.mins <= 20],
+  all: ['All', () => true], fav: ['Favourites', m => S.fav[m.id]], house: ['Use what we\'ve got', m => inHouse(m).length], new: ['Not tried yet', m => !S.tried[m.id]], fast: ['20 minutes', m => m.mins && m.mins <= 20],
   chicken: ['Chicken', m => m.main === 'chicken' || m.main === 'turkey'], beef: ['Beef', m => m.main === 'beef'], pork: ['Pork', m => m.main === 'pork'], fish: ['Fish', m => m.main === 'fish'],
   veggie: ['Veggie', m => m.main === 'veggie'], slow: ['Slow cooker', m => m.kind === 'slow'], treat: ['Treats', m => m.kind === 'treat']
 };
@@ -152,8 +174,9 @@ function teasView() {
 }
 
 function catalogue() {
-  const ms = meals().filter(m => FILTERS[filt][1](m) && matches(m, find.trim())).sort(favFirst);
-  return `<h2>${ms.length} ${ms.length === 1 ? 'tea' : 'teas'}</h2>` + (ms.length ? `<ul class="pick cat">${ms.map(m => `<li><button data-a="recipe" data-id="${m.id}">${pic(m)}<span><strong>${esc(m.name)}</strong><small>${time(m)}</small></span></button>${heart(m)}</li>`).join('')}</ul>`
+  const ms = meals().filter(m => FILTERS[filt][1](m) && matches(m, find.trim())).sort(filt === 'house' ? (a, b) => inHouse(b).length - inHouse(a).length || favFirst(a, b) : favFirst);
+  const uses = m => filt === 'house' ? `<small class="see">Uses your ${inHouse(m).map(g => ITEMS[g.k].name.toLowerCase()).join(', ')}</small>` : '';
+  return `<h2>${ms.length} ${ms.length === 1 ? 'tea' : 'teas'}</h2>` + (ms.length ? `<ul class="pick cat">${ms.map(m => `<li><button data-a="recipe" data-id="${m.id}">${pic(m)}<span><strong>${esc(m.name)}</strong><small>${time(m)}</small>${uses(m)}</span></button>${heart(m)}</li>`).join('')}</ul>`
     : `<p class="lead">${filt === 'fav' && !find ? 'No favourites yet. Press the heart on any tea you like.' : 'Nothing matches. Try another word or press All.'}</p>`);
 }
 function recipesView() {
@@ -163,6 +186,20 @@ function recipesView() {
   <h2>Find a tea</h2><input class="find" data-find="all" type="search" value="${esc(find)}" placeholder="Name or what you've got in" autocomplete="off" aria-label="Search by name or ingredient">
   <div class="chips">${Object.entries(FILTERS).map(([k, [l]]) => `<button data-a="filt" data-k="${k}" aria-pressed="${k === filt}">${l}</button>`).join('')}</div>
   <div id="cat">${catalogue()}</div>${ownForm('')}`;
+}
+
+function haveView() {
+  const keys = Object.keys(S.have).sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
+  const counted = k => item(k) && !item(k).cup && sizeOf(k);
+  const row = k => `<li><span class="nm">${esc(nameOf(k))}</span>${counted(k)
+    ? `<div class="mini"><button data-a="hq" data-k="${esc(k)}" data-d="-1" aria-label="One less ${esc(nameOf(k))}">−</button><b class="wide">${frac(stock(k))}${item(k).word ? ' ' + plural(item(k).word, stock(k) <= 1 ? 1 : 2) : ''}</b><button data-a="hq" data-k="${esc(k)}" data-d="1" aria-label="One more ${esc(nameOf(k))}">+</button></div>`
+    : `<button class="addb" data-a="out" data-k="${esc(k)}">Run out</button>`}</li>`;
+  const rest = Object.values(ITEMS).filter(i => i.cup && !stock(i.k));
+  return `<h1>What we've got in</h1><p class="lead">These stay off the shopping list. When you start next week, the app takes off what your teas used.</p>
+  <form data-f="have" class="add"><input name="t" list="things" placeholder="Add something you've got" autocomplete="off" aria-label="Add something you've got"><button>Add</button></form>
+  <datalist id="things">${Object.values(ITEMS).map(i => `<option value="${i.name}">`).join('')}</datalist>
+  <ul class="rows">${keys.map(row).join('') || '<li class="nil">Nothing yet. Add what you\'ve got above.</li>'}</ul>
+  ${rest.length ? `<h2>Got any of these?</h2><p class="lead">Tap the ones in your cupboard.</p><div class="chips">${rest.map(i => `<button data-a="gotit" data-k="${i.k}">${i.name}</button>`).join('')}</div>` : ''}`;
 }
 
 function weekView() {
@@ -192,14 +229,15 @@ function shopView() {
   return `<div class="bar"><div><h1>Shopping list</h1><b>${done} of ${all}</b></div><progress max="${all || 1}" value="${done}" aria-label="Ticked off"></progress></div>
   <form data-f="extra" class="add"><input name="t" placeholder="Add something for this week" autocomplete="off" aria-label="Add something just for this week"><button>Add</button></form>
   <div class="tools"><button data-a="edit" aria-pressed="${editing}">${editing ? 'Done' : 'Edit'}</button><button data-a="aisles">Aisle order</button><button data-a="send">Send</button><button data-a="print">Print</button></div>
-  ${b.cup.length ? `<details class="cup" ${done ? '' : 'open'}><summary>Check your cupboards first</summary><p>This week's teas use these. Tap any you've run out of.</p><div>${b.cup.map(c => `<button data-a="cup" data-k="${c.k}">${c.name}</button>`).join('')}</div></details>` : ''}
+  ${b.cup.length ? `<details class="cup" ${done ? '' : 'open'}><summary>Have you got these?</summary><p>This week's teas use them. Press Got it once and the app remembers.</p><ul class="asks">${b.cup.map(c => `<li><span>${c.name}</span><button data-a="gotit" data-k="${c.k}">Got it</button><button data-a="cup" data-k="${c.k}">Buy it</button></li>`).join('')}</ul></details>` : ''}
   <div class="route">${groups || '<p class="lead">Nothing on the list yet. Pick your teas first.</p>'}</div>
   ${b.got.length ? `<div class="cup"><strong>Not needed this week</strong><p>Tap to put one back.</p><div>${b.got.map(r => `<button data-a="ungot" data-k="${esc(r.key)}">${esc(r.name)}</button>`).join('')}</div></div>` : ''}
+  ${b.home.length ? `<div class="cup"><strong>Already got in</strong><p>Left off the list. Tap one if you've run out.</p><div>${b.home.map(r => `<button data-a="out" data-k="${esc(r.key)}">${esc(r.name)}</button>`).join('')}</div></div>` : ''}
   ${all && done === all ? '<p class="end">That\'s everything. Off to the tills.</p><button class="big" data-a="tab" data-t="recipes">This week\'s recipes</button>' : ''}
   ${done ? '<button class="plain" data-a="untick">Clear the ticks</button>' : ''}`;
 }
 
-const VIEWS = { teas: teasView, recipes: recipesView, week: weekView, shop: shopView };
+const VIEWS = { teas: teasView, recipes: recipesView, have: haveView, week: weekView, shop: shopView };
 function render() {
   $('#view').innerHTML = VIEWS[S.tab]();
   document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-current', b.dataset.t === S.tab ? 'page' : 'false'));
@@ -214,7 +252,7 @@ const recipeSheet = id => () => {
   const m = meal(id), t = S.teas.find(t => t.id === id);
   return `${bigPic(m)}<h1>${esc(m.name)}</h1><p class="lead">${time(m)}. Makes ${S.por} ${S.por === 1 ? 'portion' : 'portions'}.</p>
   <div class="sheetacts"><button data-a="fav" data-id="${id}" aria-pressed="${!!S.fav[id]}">${S.fav[id] ? '♥\uFE0E Favourite' : '♡\uFE0E Favourite'}</button>${t ? `<button data-a="had" data-id="${id}">${t.had ? 'Not had it yet' : 'We\'ve had it'}</button>` : `<button data-a="addtea" data-id="${id}">Add to this week</button>`}</div>
-  <h2>What you need</h2><ul class="ing">${m.ing.map(g => g.t ? `<li>${esc(g.t)}</li>` : `<li><b>${cookText(g)}</b>${ITEMS[g.k].name}</li>`).join('')}</ul>
+  <h2>What you need</h2><ul class="ing">${m.ing.map(g => g.t ? `<li>${esc(g.t)}</li>` : `<li><b>${cookText(g)}</b><span>${ITEMS[g.k].name}</span>${stock(g.k) ? '<em class="gotin">Got in</em>' : ''}</li>`).join('')}</ul>
   ${m.steps.length ? `<h2>What to do</h2><p class="lead">Tap each step when it's done. The screen stays on.</p><ol class="steps">${m.steps.map(s => `<li><button data-a="step">${esc(s)}</button></li>`).join('')}</ol>` : ''}`;
 };
 const kindOf = k => k === 'new' ? 'good' : k;
@@ -265,6 +303,7 @@ function clean(d) {
     teas: list(d.teas).map(t => ({ kind: kind(t.kind), id: t.id ? id(t.id) : null, had: !!t.had })),
     mine: list(d.mine).map(m => ({ id: id(m.id), name: str(m.name), pic: '🍽️', kind: kindOf(kind(m.kind)), mins: 0, main: '', own: 1, steps: list(m.steps).map(x => str(x, 400)), ing: list(m.ing).map(g => ({ t: str(g.t) })) })),
     staples: list(d.staples).map(thing), extras: list(d.extras).map(thing), ticks: flags(d.ticks), got: flags(d.got), cup: flags(d.cup),
+    ...(d.have ? { have: Object.fromEntries(Object.entries(d.have).slice(0, 300).map(([k, v]) => [str(k), Math.min(99, Math.max(0.25, +v || 1))]).filter(([k]) => item(k) || k.startsWith('x:'))) } : {}),
     aisleOf: Object.fromEntries(Object.entries(d.aisleOf || {}).slice(0, 400).map(([k, v]) => [str(k), ai(v)])), order: list(d.order).filter(a => Object.hasOwn(AISLES, a)) };
 }
 async function receive(link) {
@@ -332,6 +371,10 @@ const A = {
   next() {
     const b = JSON.stringify(S);
     S.past = [S.teas.map(t => t.id).filter(Boolean), ...S.past].slice(0, 2);
+    for (const r of build().all) if (stock(r.key) && !item(r.key)?.cup) {
+      const size = sizeOf(r.key), n = size ? Math.round((stock(r.key) - r.need / size) * 4) / 4 : 0;
+      if (n > 0) S.have[r.key] = n; else delete S.have[r.key];
+    }
     S.teas.forEach(t => { if (t.id) S.tried[t.id] = 1; });
     Object.assign(S, { teas: [], extras: [], ticks: {}, got: {}, cup: {} });
     render(); scrollTo(0, 0); toast('New week started.', b);
@@ -347,6 +390,9 @@ const A = {
   got(d) { S.got[d.k] = 1; render(); },
   ungot(d) { delete S.got[d.k]; render(); },
   cup(d) { S.cup[d.k] = 1; render(); toast(ITEMS[d.k].name + ' added to the list.'); },
+  gotit(d) { const b = JSON.stringify(S); S.have[d.k] = 1; delete S.cup[d.k]; render(); toast(nameOf(d.k) + ' is in. The app will remember.', b); },
+  out(d) { const b = JSON.stringify(S); delete S.have[d.k]; render(); toast(nameOf(d.k) + (item(d.k) ? ' has run out. It goes on the list when it\'s needed.' : ' taken off.'), b); },
+  hq(d) { const n = +d.d > 0 ? Math.floor(stock(d.k)) + 1 : Math.ceil(stock(d.k)) - 1; if (n > 0) { S.have[d.k] = Math.min(99, n); render(); } else A.out(d); },
   aisles() { sheet(aisleSheet); },
   mv(d) { const i = +d.i, j = i + +d.d, o = S.order;[o[i], o[j]] = [o[j], o[i]]; render(); const y = $('#sheet').scrollTop; sheet(aisleSheet); $('#sheet').scrollTop = y; },
   send() { sheet(sendSheet); },
@@ -355,7 +401,7 @@ const A = {
     try { if (navigator.share) await navigator.share({ title: 'Aldi list', text: 'Our Aldi list', url }); else { await navigator.clipboard.writeText(url); toast('Link copied. Paste it in a message.'); } shut(); }
     catch (e) { if (e.name !== 'AbortError') toast('Couldn\'t send it from here. Try again.'); }
   },
-  use() { const b = JSON.stringify(S); S = tidy({ ...receive.d, fav: { ...S.fav, ...receive.d.fav }, tried: { ...S.tried, ...receive.d.tried }, past: S.past, tab: 'shop' }); shut(); render(); toast('List loaded.', b); },
+  use() { const b = JSON.stringify(S); S = tidy({ ...receive.d, fav: { ...S.fav, ...receive.d.fav }, tried: { ...S.tried, ...receive.d.tried }, past: S.past, have: receive.d.have || S.have, tab: 'shop' }); shut(); render(); toast('List loaded.', b); },
   print() { editing = false; render(); window.print(); },
   undo() { S = tidy(JSON.parse(toast.back)); $('#toast').hidden = true; render(); },
   close: shut
@@ -386,6 +432,10 @@ document.addEventListener('submit', e => {
     shut(); render(); if (!slot) toast(m.name + ' saved in Recipes.'); return;
   }
   if (!v.t.trim()) return;
+  if (kind === 'have') {
+    const p = parseAdd(v.t.trim().replace(/^(\d+)\s*x?\s*(?:tins?|jars?|packs?|bags?|boxe?s?)\s+(?:of\s+)?/i, '$1 ')), i = findItem(p.name), k = i ? i.k : 'x:' + p.name.toLowerCase();
+    S.have[k] = i && !i.cup && sizeOf(k) ? p.q : 1; render(); toast(nameOf(k) + ' is in.'); return $('form[data-f=have] input').focus();
+  }
   const p = parseAdd(v.t), a = guess(p.name);
   if (kind === 'staple') {
     const was = S.staples.find(s => s.name.toLowerCase() === p.name.toLowerCase());

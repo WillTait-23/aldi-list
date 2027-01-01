@@ -131,3 +131,14 @@ nav button{font-size:18px;white-space:nowrap;flex:1 1 auto;padding:0 8px}
 .credit{font-size:13px;color:var(--soft);margin:8px 0 14px}.credit a{color:var(--blue)}
 .x{box-shadow:0 0 0 2px var(--sheet)}
 }
+
+/* What we've got in */
+@media screen{
+nav button{font-size:17px;padding:0 5px}
+.mini b.wide{min-width:74px;font-size:15px}
+span.nm{min-height:0}
+.asks li{display:flex;align-items:center;gap:8px;min-height:50px;border-top:1px solid var(--line)}.asks span{flex:1;min-width:0;font-weight:600}
+.asks button{min-height:40px;padding:0 12px;border-radius:8px;background:var(--sheet);font-weight:600;font-size:15px;color:var(--blue)}
+.ing span{flex:1}.gotin{font-style:normal;font-weight:700;font-size:14px;color:var(--green)}
+}
+@media screen and (max-width:375px){nav button{font-size:15.5px;padding:0 3px}}
